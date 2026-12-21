@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Validated conversion of one approved incoming audio file to OGG Vorbis."""
+"""Validated, idempotent conversion of an approved incoming audio job."""
 
 import json
 import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path.cwd()
@@ -46,6 +47,24 @@ def repo_path(value, source=False):
     return resolved
 
 
+def write_json_atomic(path, data):
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8"
+    )
+    os.replace(temporary, path)
+
+
+def set_outputs(**values):
+    output_file = os.environ.get("GITHUB_OUTPUT")
+    if not output_file:
+        return
+    with open(output_file, "a", encoding="utf-8") as handle:
+        for key, value in values.items():
+            handle.write(f"{key}={value}\n")
+
+
 def probe(path):
     raw = command([
         "ffprobe", "-v", "error", "-select_streams", "a:0",
@@ -79,8 +98,33 @@ def main():
     if not isinstance(job, dict) or job.get("approved") is not True:
         raise JobError('Manifest must explicitly contain "approved": true')
 
-    source_rel = job.get("source")
     sound_id = job.get("sound_id")
+    if not isinstance(sound_id, str) or not SAFE_ID.fullmatch(sound_id):
+        raise JobError("sound_id must use lowercase letters, digits, and underscores")
+
+    sounds_path = ROOT / "assets/kladlend/sounds.json"
+    sounds = json.loads(sounds_path.read_text(encoding="utf-8"))
+    if not isinstance(sounds, dict):
+        raise JobError("sounds.json must contain a JSON object")
+
+    output_path = ROOT / f"assets/kladlend/sounds/{sound_id}.ogg"
+    output_rel = output_path.relative_to(ROOT).as_posix()
+
+    if job.get("processed") is True:
+        if not output_path.is_file() or sound_id not in sounds:
+            raise JobError(
+                "Manifest says processed=true, but its output or sounds.json entry is missing."
+            )
+        set_outputs(
+            skip="true",
+            output_path=output_rel,
+            manifest_path=manifest_rel,
+            sound_id=sound_id
+        )
+        print(f"Already processed; skipping {sound_id}.")
+        return
+
+    source_rel = job.get("source")
     subtitle = job.get("subtitle")
     stream = job.get("stream", True)
     overwrite = job.get("overwrite", False)
@@ -92,20 +136,12 @@ def main():
         raise JobError(f"Source file does not exist or is not regular: {source_rel}")
     if source.suffix.lower() not in AUDIO_EXTENSIONS:
         raise JobError(f"Unsupported audio type: {source.suffix}")
-    if not isinstance(sound_id, str) or not SAFE_ID.fullmatch(sound_id):
-        raise JobError("sound_id must use lowercase letters, digits, and underscores")
     if subtitle is not None and (
         not isinstance(subtitle, str) or not SAFE_SUBTITLE.fullmatch(subtitle)
     ):
         raise JobError("subtitle contains unsupported characters")
     if not isinstance(stream, bool) or not isinstance(overwrite, bool):
         raise JobError("stream and overwrite must be JSON booleans")
-
-    sounds_path = ROOT / "assets/kladlend/sounds.json"
-    output_path = ROOT / f"assets/kladlend/sounds/{sound_id}.ogg"
-    sounds = json.loads(sounds_path.read_text(encoding="utf-8"))
-    if not isinstance(sounds, dict):
-        raise JobError("sounds.json must contain a JSON object")
 
     if not overwrite and (output_path.exists() or sound_id in sounds):
         raise JobError(
@@ -119,17 +155,24 @@ def main():
     )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    command([
-        "ffmpeg", "-hide_banner", "-nostdin", "-y", "-i", str(source),
-        "-map", "0:a:0", "-vn", "-map_metadata", "-1",
-        "-c:a", "libvorbis", "-q:a", "5", str(output_path)
-    ])
+    temporary_output = output_path.with_name(f".{sound_id}.processing.ogg")
+    try:
+        command([
+            "ffmpeg", "-hide_banner", "-nostdin", "-y", "-i", str(source),
+            "-map", "0:a:0", "-vn", "-map_metadata", "-1",
+            "-c:a", "libvorbis", "-q:a", "5", str(temporary_output)
+        ])
 
-    if not output_path.is_file() or output_path.stat().st_size == 0:
-        raise JobError("FFmpeg did not produce a non-empty output")
-    output_stream, output_duration = probe(output_path)
-    if output_stream.get("codec_name") != "vorbis":
-        raise JobError("Output codec check failed: expected Vorbis")
+        if not temporary_output.is_file() or temporary_output.stat().st_size == 0:
+            raise JobError("FFmpeg did not produce a non-empty output")
+        output_stream, output_duration = probe(temporary_output)
+        if output_stream.get("codec_name") != "vorbis":
+            raise JobError("Output codec check failed: expected Vorbis")
+
+        os.replace(temporary_output, output_path)
+    finally:
+        if temporary_output.exists():
+            temporary_output.unlink()
 
     entry = {
         "sounds": [{"name": f"kladlend:{sound_id}", "stream": stream}]
@@ -137,23 +180,28 @@ def main():
     if subtitle:
         entry["subtitle"] = subtitle
     sounds[sound_id] = entry
-    sounds_path.write_text(
-        json.dumps(sounds, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8"
+
+    job["processed"] = True
+    job["processed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    job["output"] = output_rel
+    job["duration_seconds"] = round(output_duration, 3)
+    job["output_bytes"] = output_path.stat().st_size
+
+    write_json_atomic(sounds_path, sounds)
+    write_json_atomic(manifest_path, job)
+
+    set_outputs(
+        skip="false",
+        output_path=output_rel,
+        manifest_path=manifest_rel,
+        sound_id=sound_id
     )
-
-    output_rel = output_path.relative_to(ROOT).as_posix()
-    github_output = os.environ.get("GITHUB_OUTPUT")
-    if github_output:
-        with open(github_output, "a", encoding="utf-8") as handle:
-            handle.write(f"output_path={output_rel}\n")
-            handle.write(f"sound_id={sound_id}\n")
-
     print(
         f"Created {output_rel} ({output_path.stat().st_size} bytes, "
         f"{output_duration:.2f}s, OGG Vorbis)."
     )
     print(f"Registered kladlend:{sound_id} in sounds.json.")
+    print(f"Marked {manifest_rel} as processed.")
 
 
 if __name__ == "__main__":
