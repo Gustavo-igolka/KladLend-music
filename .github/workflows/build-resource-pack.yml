@@ -1,0 +1,61 @@
+name: Build resource pack
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'pack.mcmeta'
+      - 'assets/kladlend/sounds.json'
+      - 'assets/kladlend/sounds/**'
+      - 'tools/build_resource_pack.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: resource-pack-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # The current run already builds after its registry sync. Ignore the follow-up
+    # push made by this workflow so it does not create a duplicate run.
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Synchronize sound registry and build ZIP
+        run: python tools/build_resource_pack.py --output build/KladLend-Resource-Pack.zip
+
+      - name: Commit automatic sound registrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -- assets/kladlend/sounds.json
+          if git diff --cached --quiet; then
+            echo "Sound registry already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Automatically register resource-pack audio"
+          git push
+
+      - name: Upload resource-pack ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: KladLend-Resource-Pack
+          path: build/KladLend-Resource-Pack.zip
+          if-no-files-found: error
+          retention-days: 90
