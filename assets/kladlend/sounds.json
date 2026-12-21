@@ -1,0 +1,126 @@
+{
+  "now_run": {
+    "sounds": [
+      {
+        "name": "kladlend:now_run",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.lms.now_run"
+  },
+  "holiday_now_run": {
+    "sounds": [
+      {
+        "name": "kladlend:holiday_now_run",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.lms.holiday_now_run"
+  },
+  "king_of_tnt": {
+    "sounds": [
+      {
+        "name": "kladlend:king_of_tnt",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.lms.king_of_tnt"
+  },
+  "old_friend": {
+    "sounds": [
+      {
+        "name": "kladlend:old_friend",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.lms.old_friend"
+  },
+  "you_slow": {
+    "sounds": [
+      {
+        "name": "kladlend:you_slow",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.lms.you_slow"
+  },
+  "bunker_ambient": {
+    "sounds": [
+      {
+        "name": "kladlend:bunker_ambient",
+        "stream": true
+      }
+    ]
+  },
+  "wave_of_expectation": {
+    "sounds": [
+      {
+        "name": "kladlend:wave_of_expectation",
+        "stream": true
+      }
+    ]
+  },
+  "apokalipsis_neo": {
+    "sounds": [
+      {
+        "name": "kladlend:apokalipsis_neo",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.lms.apokalipsis_neo"
+  },
+  "broken_bond": {
+    "sounds": [
+      {
+        "name": "kladlend:broken_bond",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.lms.broken_bond"
+  },
+  "divine_game": {
+    "sounds": [
+      {
+        "name": "kladlend:divine_game",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.lms.divine_game"
+  },
+  "kladlend": {
+    "sounds": [
+      {
+        "name": "kladlend:kladlend",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.lms.kladlend"
+  },
+  "chase_d": {
+    "sounds": [
+      {
+        "name": "kladlend:chase_d",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.chase.d"
+  },
+  "chase_n": {
+    "sounds": [
+      {
+        "name": "kladlend:chase_n",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.chase.n"
+  },
+  "chase_a": {
+    "sounds": [
+      {
+        "name": "kladlend:chase_a",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.chase.a"
+  }
+}

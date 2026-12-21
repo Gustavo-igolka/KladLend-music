@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "pack_format": 34,
+    "supported_formats": { "min_inclusive": 13, "max_inclusive": 34 },
+    "description": "KladLend custom sounds"
+  }
+}
