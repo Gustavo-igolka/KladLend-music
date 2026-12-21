@@ -5,5 +5,10 @@
   "subtitle": "kladlend.lms.one_bounce",
   "stream": true,
   "overwrite": false,
-  "queue_version": 2
+  "queue_version": 2,
+  "processed": true,
+  "processed_at": "2026-12-21T16:41:01+00:00",
+  "output": "assets/kladlend/sounds/one_bounce.ogg",
+  "duration_seconds": 135.173,
+  "output_bytes": 2387692
 }

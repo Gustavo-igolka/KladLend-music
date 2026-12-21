@@ -122,5 +122,14 @@
       }
     ],
     "subtitle": "kladlend.chase.a"
+  },
+  "one_bounce": {
+    "sounds": [
+      {
+        "name": "kladlend:one_bounce",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.lms.one_bounce"
   }
 }
