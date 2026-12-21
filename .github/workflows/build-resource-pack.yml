@@ -5,6 +5,7 @@ on:
     branches:
       - main
     paths:
+      - 'README.md'
       - 'pack.mcmeta'
       - 'assets/kladlend/sounds.json'
       - 'assets/kladlend/sounds/**'
