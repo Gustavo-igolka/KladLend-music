@@ -131,5 +131,32 @@
       }
     ],
     "subtitle": "kladlend.lms.one_bounce"
+  },
+  "chase_an": {
+    "sounds": [
+      {
+        "name": "kladlend:chase_a",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.chase.an"
+  },
+  "chase_de": {
+    "sounds": [
+      {
+        "name": "kladlend:chase_d",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.chase.de"
+  },
+  "chase_nc": {
+    "sounds": [
+      {
+        "name": "kladlend:chase_n",
+        "stream": true
+      }
+    ],
+    "subtitle": "kladlend.chase.nc"
   }
 }
