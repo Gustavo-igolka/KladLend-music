@@ -4,5 +4,6 @@
   "sound_id": "one_bounce",
   "subtitle": "kladlend.lms.one_bounce",
   "stream": true,
-  "overwrite": false
+  "overwrite": false,
+  "queue_version": 2
 }
