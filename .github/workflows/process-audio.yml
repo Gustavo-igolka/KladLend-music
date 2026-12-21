@@ -1,0 +1,93 @@
+name: Process incoming audio
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'incoming/queue/*.json'
+  workflow_dispatch:
+    inputs:
+      manifest:
+        description: Path to a prepared job manifest in incoming/queue/
+        required: true
+        default: incoming/queue/one_bounce.json
+
+permissions:
+  contents: write
+
+concurrency:
+  group: audio-import-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  process:
+    name: Convert and register audio
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+
+      - name: Resolve job manifest
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_MANIFEST: ${{ inputs.manifest }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            manifest="$DISPATCH_MANIFEST"
+          else
+            mapfile -t manifests < <(git diff --name-only "$PUSH_BEFORE" "$PUSH_SHA" -- 'incoming/queue/*.json')
+            if [[ "${#manifests[@]}" -ne 1 ]]; then
+              echo "::error::One queue manifest must be added or changed per commit. Found ${#manifests[@]}."
+              exit 1
+            fi
+            manifest="${manifests[0]}"
+          fi
+
+          case "$manifest" in
+            incoming/queue/*.json) ;;
+            *) echo "::error::Manifest must be inside incoming/queue/ and end in .json"; exit 1 ;;
+          esac
+
+          echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
+
+      - name: Convert and register
+        id: process
+        env:
+          MANIFEST_PATH: ${{ steps.target.outputs.manifest }}
+        run: python tools/process_audio_job.py "$MANIFEST_PATH"
+
+      - name: Commit generated resource-pack files
+        env:
+          OUTPUT_PATH: ${{ steps.process.outputs.output_path }}
+          SOUND_ID: ${{ steps.process.outputs.sound_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -- "$OUTPUT_PATH" assets/kladlend/sounds.json
+
+          if git diff --cached --quiet; then
+            echo "No generated changes to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Import audio asset: $SOUND_ID"
+          git push
