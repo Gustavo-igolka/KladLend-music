@@ -113,3 +113,16 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Import audio asset: $SOUND_ID"
           git push
+
+      - name: Build resource-pack ZIP
+        if: steps.target.outputs.skip != 'true' && steps.process.outputs.skip != 'true'
+        run: python tools/build_resource_pack.py --check-only --output build/KladLend-Resource-Pack.zip
+
+      - name: Upload resource-pack ZIP
+        if: steps.target.outputs.skip != 'true' && steps.process.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: KladLend-Resource-Pack
+          path: build/KladLend-Resource-Pack.zip
+          if-no-files-found: error
+          retention-days: 90
