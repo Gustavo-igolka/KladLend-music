@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - 'incoming/queue/*.json'
+  schedule:
+    - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
       manifest:
@@ -51,6 +53,21 @@ jobs:
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             manifest="$DISPATCH_MANIFEST"
+          elif [[ "$EVENT_NAME" == "schedule" ]]; then
+            manifest=""
+            for candidate in incoming/queue/*.json; do
+              [[ -f "$candidate" ]] || continue
+              processed="$(python -c 'import json,sys; print("1" if json.load(open(sys.argv[1], encoding="utf-8")).get("processed") is True else "0")' "$candidate")"
+              if [[ "$processed" != "1" ]]; then
+                manifest="$candidate"
+                break
+              fi
+            done
+            if [[ -z "$manifest" ]]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "The queue is empty."
+              exit 0
+            fi
           else
             mapfile -t manifests < <(git diff --name-only "$PUSH_BEFORE" "$PUSH_SHA" -- 'incoming/queue/*.json')
             if [[ "${#manifests[@]}" -ne 1 ]]; then
@@ -69,18 +86,21 @@ jobs:
 
       - name: Convert and register
         id: process
+        if: steps.target.outputs.skip != 'true'
         env:
           MANIFEST_PATH: ${{ steps.target.outputs.manifest }}
         run: python tools/process_audio_job.py "$MANIFEST_PATH"
 
-      - name: Commit generated resource-pack files
+      - name: Commit generated resource-pack files and queue status
+        if: steps.target.outputs.skip != 'true' && steps.process.outputs.skip != 'true'
         env:
           OUTPUT_PATH: ${{ steps.process.outputs.output_path }}
+          MANIFEST_PATH: ${{ steps.process.outputs.manifest_path }}
           SOUND_ID: ${{ steps.process.outputs.sound_id }}
         shell: bash
         run: |
           set -euo pipefail
-          git add -- "$OUTPUT_PATH" assets/kladlend/sounds.json
+          git add -- "$OUTPUT_PATH" "$MANIFEST_PATH" assets/kladlend/sounds.json
 
           if git diff --cached --quiet; then
             echo "No generated changes to commit."
